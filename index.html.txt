@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>동문회 회계 관리 시스템</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--pr:#1a3a5c;--pr-d:#0f2540;--pr-l:#2c5282;--ac:#c8a84b;--ac-l:#f0d98a;--bg:#f4f6f9;--wh:#fff;--bd:#d0d7e3;--tx:#1a2535;--mu:#6b7a99;--ok:#1a6e3c;--ok-b:#e8f5ee;--ng:#9b1c1c;--ng-b:#fde8e8;--wn:#7d5a00;--wn-b:#fef3cd;--in:#1a4a6e;--in-b:#e8f0f8;--sw:220px;--sh:60px}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Malgun Gothic','맑은 고딕',system-ui,sans-serif;background:var(--bg);color:var(--tx);font-size:14px}
+
+/* 로그인 화면 */
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--pr-d)}
+.auth-box{background:#fff;border-radius:10px;padding:40px;width:400px;max-width:95vw;border-top:4px solid var(--ac)}
+.auth-logo{text-align:center;margin-bottom:28px}
+.auth-logo .emb{width:60px;height:60px;background:var(--ac);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:var(--pr-d);margin:0 auto 12px}
+.auth-logo h2{color:var(--pr);font-size:18px}
+.auth-logo p{color:var(--mu);font-size:13px;margin-top:4px}
+.auth-tab{display:flex;border:1px solid var(--bd);border-radius:6px;margin-bottom:20px;overflow:hidden}
+.auth-tab button{flex:1;padding:10px;border:none;background:#fff;cursor:pointer;font-size:13px;font-weight:600;color:var(--mu);transition:all .2s}
+.auth-tab button.on{background:var(--pr);color:#fff}
+.fg{margin-bottom:14px}
+.fg label{display:block;font-size:12px;font-weight:600;color:var(--pr);margin-bottom:5px}
+.fg input{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:6px;font-size:13px;font-family:inherit}
+.fg input:focus{outline:none;border-color:var(--pr)}
+.btn-full{width:100%;padding:12px;background:var(--pr);color:#fff;border:none;border-radius:6px;font-size:14px;font-weight:700;cursor:pointer;margin-top:6px}
+.btn-full:hover{background:var(--pr-l)}
+.auth-msg{text-align:center;font-size:12px;color:var(--ng);margin-top:10px;min-height:18px}
+
+/* 메인 앱 */
+.app{display:none}
+.header{position:fixed;top:0;left:0;right:0;height:var(--sh);background:var(--pr);color:#fff;display:flex;align-items:center;padding:0 20px;z-index:100;border-bottom:3px solid var(--ac)}
+.h-logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.h-emb{width:34px;height:34px;background:var(--ac);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:900;color:var(--pr-d)}
+.h-r{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:12px}
+.h-bal{color:var(--ac);font-weight:700;font-size:16px}
+.h-user{color:#a8bcd8}
+.btn-logout{padding:6px 12px;background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:4px;cursor:pointer;font-size:12px}
+.sidebar{position:fixed;top:var(--sh);left:0;bottom:0;width:var(--sw);background:var(--pr-d);overflow-y:auto;z-index:90}
+.sb-bal{margin:14px 12px;background:rgba(200,168,75,.12);border:1px solid rgba(200,168,75,.3);border-radius:6px;padding:14px;text-align:center}
+.sb-lbl{font-size:10px;color:#a8bcd8;letter-spacing:1px;margin-bottom:6px}
+.sb-amt{font-size:22px;font-weight:700;color:var(--ac)}
+.sb-sub{font-size:10px;color:#6a8aad;margin-top:4px}
+.s-sec{padding:10px 0 2px}
+.s-sec-t{font-size:10px;letter-spacing:2px;color:#6a8aad;padding:0 18px 8px;border-bottom:1px solid rgba(255,255,255,.05)}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 18px;cursor:pointer;color:#a8bcd8;font-size:13px;border-left:3px solid transparent;transition:all .2s}
+.nav:hover{background:rgba(255,255,255,.07);color:#fff}
+.nav.on{background:rgba(200,168,75,.15);color:var(--ac);border-left-color:var(--ac)}
+.main{margin-left:var(--sw);margin-top:var(--sh);padding:22px;min-height:calc(100vh - var(--sh))}
+.page{display:none}.page.on{display:block}
+.ph{background:#fff;border:1px solid var(--bd);border-radius:6px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;border-left:4px solid var(--pr)}
+.pt{font-size:17px;font-weight:700;color:var(--pr)}
+.ps{font-size:12px;color:var(--mu);margin-top:2px}
+
+/* 통계 카드 */
+.sg{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.sc{background:#fff;border:1px solid var(--bd);border-radius:6px;padding:16px;border-top:3px solid var(--pr);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.sc.ic{border-top-color:var(--ok)}.sc.ec{border-top-color:var(--ng)}.sc.pc{border-top-color:var(--ac)}
+.sl{font-size:11px;color:var(--mu);letter-spacing:1px;margin-bottom:8px}
+.sa{font-size:22px;font-weight:700;color:var(--pr)}
+.sa.ic{color:var(--ok)}.sa.ec{color:var(--ng)}.sa.pc{color:var(--wn)}
+.ss{font-size:11px;color:var(--mu);margin-top:4px}
+
+/* 카드 */
+.card{background:#fff;border:1px solid var(--bd);border-radius:6px;margin-bottom:16px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.ch{background:#f8f9fc;border-bottom:1px solid var(--bd);padding:12px 18px;display:flex;align-items:center;justify-content:space-between}
+.ct{font-size:13px;font-weight:700;color:var(--pr)}
+.cb{padding:18px}
+
+/* 버튼 */
+.btn{padding:8px 14px;border:none;border-radius:4px;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;transition:all .2s;display:inline-flex;align-items:center;gap:5px}
+.bp{background:var(--pr);color:#fff}.bp:hover{background:var(--pr-l)}
+.ba{background:var(--ac);color:var(--pr-d)}
+.bo{background:#fff;color:var(--pr);border:1px solid var(--pr)}
+.bd-n{background:var(--ng);color:#fff}
+.bs{background:var(--ok);color:#fff}
+.bsm{padding:5px 10px;font-size:12px}
+
+/* 폼 */
+.fg2{margin-bottom:12px}
+.fg2 label{display:block;font-size:12px;font-weight:600;color:var(--pr);margin-bottom:5px}
+.fg2 input,.fg2 select,.fg2 textarea{width:100%;padding:9px 12px;border:1px solid var(--bd);border-radius:4px;font-size:13px;font-family:inherit;color:var(--tx)}
+.fg2 input:focus,.fg2 select:focus,.fg2 textarea:focus{outline:none;border-color:var(--pr)}
+.fg2 textarea{resize:vertical;min-height:80px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-full{grid-column:1/-1}
+.form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;padding-top:16px;border-top:1px solid var(--bd)}
+
+/* 테이블 */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{background:#f0f3f8;color:var(--pr);font-size:12px;font-weight:700;padding:10px 12px;text-align:left;border-bottom:2px solid var(--bd)}
+td{padding:10px 12px;border-bottom:1px solid #eef0f5;font-size:13px;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafbfe}
+
+/* 배지 */
+.bge{display:inline-block;padding:3px 8px;border-radius:3px;font-size:11px;font-weight:700}
+.b-ok{background:var(--ok-b);color:var(--ok)}
+.b-ng{background:var(--ng-b);color:var(--ng)}
+.b-wn{background:var(--wn-b);color:var(--wn)}
+.b-in{background:var(--in-b);color:var(--in)}
+.b-mu{background:#eef0f5;color:var(--mu)}
+
+/* 모달 */
+.mo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center}
+.mo.on{display:flex}
+.md{background:#fff;border-radius:8px;width:560px;max-width:95vw;max-height:90vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,.3);border-top:4px solid var(--pr)}
+.mh{padding:16px 20px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;background:#f8f9fc}
+.mt2{font-size:15px;font-weight:700;color:var(--pr)}
+.mc-x{cursor:pointer;font-size:22px;color:var(--mu);background:none;border:none;line-height:1}
+.mb2{padding:22px}
+.mf{padding:14px 20px;border-top:1px solid var(--bd);display:flex;justify-content:flex-end;gap:8px;background:#f8f9fc}
+
+/* 토스트 */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--pr);color:#fff;padding:12px 20px;border-radius:6px;font-size:13px;font-weight:600;z-index:999;opacity:0;transform:translateY(10px);transition:all .3s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.ok{background:var(--ok)}
+.toast.err{background:var(--ng)}
+
+/* 로딩 */
+.loading{text-align:center;padding:40px;color:var(--mu);font-size:13px}
+.empty{text-align:center;padding:40px;color:var(--mu);font-size:13px}
+.empty .ei{font-size:36px;margin-bottom:10px}
+
+/* 장부 요약바 */
+.lb-bar{background:#f0f3f8;border:1px solid var(--bd);padding:16px 20px;display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:2px solid var(--pr);margin-bottom:0}
+.lbi{text-align:center;padding:0 16px}
+.lbi:not(:last-child){border-right:1px solid var(--bd)}
+.lbi-l{font-size:11px;color:var(--mu);margin-bottom:4px;letter-spacing:1px}
+.lbi-a{font-size:20px;font-weight:700}
+.lbi.li .lbi-a{color:var(--ok)}.lbi.lb .lbi-a{color:var(--pr)}.lbi.le .lbi-a{color:var(--ng)}
+.tx-in{color:var(--ok);font-weight:700}
+.tx-out{color:var(--ng);font-weight:700}
+</style>
+</head>
+<body>
+
+<!-- 로그인 화면 -->
+<div class="auth-wrap" id="authWrap">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <div class="emb">동</div>
+      <h2>동문회 회계 관리 시스템</h2>
+      <p>로그인하여 시작하세요</p>
+    </div>
+    <div class="auth-tab">
+      <button class="on" onclick="switchTab('login')">로그인</button>
+      <button onclick="switchTab('signup')">회원가입</button>
+    </div>
+    <div id="loginForm">
+      <div class="fg">
+        <label>이메일</label>
+        <input type="email" id="loginEmail" placeholder="email@example.com">
+      </div>
+      <div class="fg">
+        <label>비밀번호</label>
+        <input type="password" id="loginPw" placeholder="비밀번호">
+      </div>
+      <button class="btn-full" onclick="login()">로그인</button>
+    </div>
+    <div id="signupForm" style="display:none">
+      <div class="fg">
+        <label>이름</label>
+        <input type="text" id="signupName" placeholder="홍길동">
+      </div>
+      <div class="fg">
+        <label>이메일</label>
+        <input type="email" id="signupEmail" placeholder="email@example.com">
+      </div>
+      <div class="fg">
+        <label>비밀번호</label>
+        <input type="password" id="signupPw" placeholder="6자 이상">
+      </div>
+      <button class="btn-full" onclick="signup()">회원가입</button>
+    </div>
+    <div class="auth-msg" id="authMsg"></div>
+  </div>
+</div>
+
+<!-- 메인 앱 -->
+<div class="app" id="appWrap">
+  <div class="header">
+    <div class="h-logo">
+      <div class="h-emb">동</div>
+      <span>동문회 회계 관리 시스템</span>
+    </div>
+    <div class="h-r">
+      <span class="h-bal" id="hBal">₩0</span>
+      <span class="h-user" id="hUser"></span>
+      <button class="btn-logout" onclick="logout()">로그아웃</button>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="sb-bal">
+      <div class="sb-lbl">📊 현재 잔액</div>
+      <div class="sb-amt" id="sbAmt">₩0</div>
+      <div class="sb-sub" id="sbSub">계산 중...</div>
+    </div>
+    <div class="s-sec">
+      <div class="s-sec-t">📝 입출금</div>
+      <div class="nav on" onclick="showPage('dashboard',this)">📊 대시보드</div>
+      <div class="nav" onclick="showPage('deposit',this)">💰 입금 등록</div>
+      <div class="nav" onclick="showPage('expense',this)">📤 지출 요청</div>
+      <div class="nav" onclick="showPage('payment',this)">💳 송금 관리</div>
+    </div>
+    <div class="s-sec">
+      <div class="s-sec-t">📑 기록</div>
+      <div class="nav" onclick="showPage('ledger',this)">📖 회계 장부</div>
+    </div>
+    <div class="s-sec">
+      <div class="s-sec-t">⚙️ 관리</div>
+      <div class="nav" onclick="showPage('settings',this)">🔧 설정</div>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- 대시보드 -->
+    <div class="page on" id="pg-dashboard">
+      <div class="ph"><div><div class="pt">📊 대시보드</div><div class="ps">재무 현황을 한눈에 확인합니다</div></div></div>
+      <div class="sg">
+        <div class="sc ic"><div class="sl">총 입금</div><div class="sa ic" id="d-income">₩0</div><div class="ss" id="d-income-cnt">0건</div></div>
+        <div class="sc ec"><div class="sl">총 지출</div><div class="sa ec" id="d-expense">₩0</div><div class="ss" id="d-expense-cnt">0건</div></div>
+        <div class="sc pc"><div class="sl">현재 잔액</div><div class="sa pc" id="d-balance">₩0</div><div class="ss">입금 - 지출</div></div>
+        <div class="sc"><div class="sl">승인 대기</div><div class="sa" id="d-pending">0</div><div class="ss">지출 요청 건수</div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">📌 최근 입금 내역</span></div>
+        <div class="cb tw"><div id="d-deposit-list"><div class="loading">불러오는 중...</div></div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">📌 최근 지출 내역</span></div>
+        <div class="cb tw"><div id="d-expense-list"><div class="loading">불러오는 중...</div></div></div>
+      </div>
+    </div>
+
+    <!-- 입금 등록 -->
+    <div class="page" id="pg-deposit">
+      <div class="ph">
+        <div><div class="pt">💰 입금 등록</div><div class="ps">입금 내역을 등록합니다</div></div>
+        <button class="btn bp" onclick="openModal('mo-deposit')">+ 입금 등록</button>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">입금 목록</span></div>
+        <div class="cb tw"><div id="deposit-list"><div class="loading">불러오는 중...</div></div></div>
+      </div>
+    </div>
+
+    <!-- 지출 요청 -->
+    <div class="page" id="pg-expense">
+      <div class="ph">
+        <div><div class="pt">📤 지출 요청</div><div class="ps">지출 요청을 등록하고 관리합니다</div></div>
+        <button class="btn bp" onclick="openModal('mo-expense')">+ 지출 요청</button>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">지출 요청 목록</span></div>
+        <div class="cb tw"><div id="expense-list"><div class="loading">불러오는 중...</div></div></div>
+      </div>
+    </div>
+
+    <!-- 송금 관리 -->
+    <div class="page" id="pg-payment">
+      <div class="ph"><div><div class="pt">💳 송금 관리</div><div class="ps">승인된 지출에 대한 송금을 처리합니다</div></div></div>
+      <div class="card">
+        <div class="ch"><span class="ct">송금 대기 목록</span></div>
+        <div class="cb tw"><div id="payment-list"><div class="loading">불러오는 중...</div></div></div>
+      </div>
+    </div>
+
+    <!-- 회계 장부 -->
+    <div class="page" id="pg-ledger">
+      <div class="ph"><div><div class="pt">📖 회계 장부</div><div class="ps">전체 입출금 내역을 확인합니다</div></div></div>
+      <div class="card">
+        <div class="lb-bar">
+          <div class="lbi li"><div class="lbi-l">총 입금</div><div class="lbi-a" id="l-income">₩0</div></div>
+          <div class="lbi le"><div class="lbi-l">총 지출</div><div class="lbi-a" id="l-expense">₩0</div></div>
+          <div class="lbi lb"><div class="lbi-l">잔액</div><div class="lbi-a" id="l-balance">₩0</div></div>
+        </div>
+        <div class="cb tw"><div id="ledger-list"><div class="loading">불러오는 중...</div></div></div>
+      </div>
+    </div>
+
+    <!-- 설정 -->
+    <div class="page" id="pg-settings">
+      <div class="ph"><div><div class="pt">🔧 설정</div><div class="ps">동문회 정보를 관리합니다</div></div></div>
+      <div class="card">
+        <div class="ch"><span class="ct">내 정보</span></div>
+        <div class="cb">
+          <div class="fg2"><label>이름</label><input type="text" id="set-name" placeholder="이름"></div>
+          <div class="fg2"><label>이메일</label><input type="text" id="set-email" readonly style="background:#f4f6f9"></div>
+          <div class="form-actions"><button class="btn bp" onclick="saveProfile()">💾 저장</button></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- 입금 등록 모달 -->
+<div class="mo" id="mo-deposit">
+  <div class="md">
+    <div class="mh"><span class="mt2">💰 입금 등록</span><button class="mc-x" onclick="closeModal('mo-deposit')">×</button></div>
+    <div class="mb2">
+      <div class="form-grid">
+        <div class="fg2"><label>입금 항목 *</label>
+          <select id="f-dep-cat">
+            <option value="회비">회비</option>
+            <option value="후원금">후원금</option>
+            <option value="행사수입">행사 수입</option>
+            <option value="기타">기타</option>
+          </select>
+        </div>
+        <div class="fg2"><label>입금자 *</label><input type="text" id="f-dep-depositor" placeholder="이름"></div>
+        <div class="fg2"><label>금액 *</label><input type="number" id="f-dep-amount" placeholder="0"></div>
+        <div class="fg2"><label>입금일 *</label><input type="date" id="f-dep-date"></div>
+        <div class="fg2 form-full"><label>비고</label><textarea id="f-dep-note" placeholder="추가 설명"></textarea></div>
+      </div>
+    </div>
+    <div class="mf">
+      <button class="btn bo" onclick="closeModal('mo-deposit')">취소</button>
+      <button class="btn bp" onclick="submitDeposit()">✅ 등록</button>
+    </div>
+  </div>
+</div>
+
+<!-- 지출 요청 모달 -->
+<div class="mo" id="mo-expense">
+  <div class="md">
+    <div class="mh"><span class="mt2">📤 지출 요청</span><button class="mc-x" onclick="closeModal('mo-expense')">×</button></div>
+    <div class="mb2">
+      <div class="form-grid">
+        <div class="fg2"><label>지출 항목 *</label>
+          <select id="f-exp-cat">
+            <option value="행사비">행사비</option>
+            <option value="사무용품">사무용품</option>
+            <option value="식비">식비</option>
+            <option value="시설관리">시설 관리</option>
+            <option value="기타">기타</option>
+          </select>
+        </div>
+        <div class="fg2"><label>요청자 *</label><input type="text" id="f-exp-requester" placeholder="이름"></div>
+        <div class="fg2"><label>금액 *</label><input type="number" id="f-exp-amount" placeholder="0"></div>
+        <div class="fg2 form-full"><label>요청 사유 *</label><textarea id="f-exp-reason" placeholder="지출이 필요한 이유를 작성해주세요"></textarea></div>
+      </div>
+    </div>
+    <div class="mf">
+      <button class="btn bo" onclick="closeModal('mo-expense')">취소</button>
+      <button class="btn bp" onclick="submitExpense()">📤 요청</button>
+    </div>
+  </div>
+</div>
+
+<!-- 토스트 -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== Supabase 초기화 =====
+const SUPA_URL = 'https://aigiidplvvlgrdkldqyv.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFpZ2lpZHBsdnZsZ3Jka2xkcXl2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMzk1MzgsImV4cCI6MjA5MTkxNTUzOH0.ydvv2UIfI-sZDxRHErn-f0irsz1JK9kVF8r4brXK_Jo';
+const { createClient } = supabase;
+const db = createClient(SUPA_URL, SUPA_KEY);
+
+let currentUser = null;
+
+// ===== 유틸 =====
+const won = n => '₩' + Number(n||0).toLocaleString();
+const fmtDate = d => d ? d.slice(0,10) : '-';
+
+function toast(msg, type='ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  setTimeout(()=>t.className='toast', 2800);
+}
+
+function openModal(id){ document.getElementById(id).classList.add('on'); }
+function closeModal(id){ document.getElementById(id).classList.remove('on'); }
+
+// ===== 인증 =====
+function switchTab(tab) {
+  document.querySelectorAll('.auth-tab button').forEach((b,i)=>b.classList.toggle('on', (tab==='login'&&i===0)||(tab==='signup'&&i===1)));
+  document.getElementById('loginForm').style.display = tab==='login'?'block':'none';
+  document.getElementById('signupForm').style.display = tab==='signup'?'block':'none';
+  document.getElementById('authMsg').textContent = '';
+}
+
+async function login() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pw = document.getElementById('loginPw').value;
+  if(!email||!pw){document.getElementById('authMsg').textContent='이메일과 비밀번호를 입력하세요';return;}
+  const {error} = await db.auth.signInWithPassword({email, password:pw});
+  if(error) document.getElementById('authMsg').textContent = '로그인 실패: ' + error.message;
+}
+
+async function signup() {
+  const name = document.getElementById('signupName').value.trim();
+  const email = document.getElementById('signupEmail').value.trim();
+  const pw = document.getElementById('signupPw').value;
+  if(!name||!email||!pw){document.getElementById('authMsg').textContent='모든 항목을 입력하세요';return;}
+  const {data, error} = await db.auth.signUp({email, password:pw});
+  if(error){document.getElementById('authMsg').textContent='가입 실패: '+error.message;return;}
+  if(data.user){
+    await db.from('profiles').upsert({id:data.user.id, name});
+    document.getElementById('authMsg').style.color='var(--ok)';
+    document.getElementById('authMsg').textContent='가입 완료! 이메일을 확인해주세요.';
+  }
+}
+
+async function logout() {
+  await db.auth.signOut();
+  document.getElementById('appWrap').style.display='none';
+  document.getElementById('authWrap').style.display='flex';
+  currentUser = null;
+}
+
+// 로그인 상태 감지
+db.auth.onAuthStateChange(async (event, session) => {
+  if(session?.user) {
+    currentUser = session.user;
+    document.getElementById('authWrap').style.display='none';
+    document.getElementById('appWrap').style.display='block';
+    const {data:profile} = await db.from('profiles').select('name').eq('id',currentUser.id).single();
+    document.getElementById('hUser').textContent = (profile?.name||currentUser.email) + ' 님';
+    document.getElementById('set-name').value = profile?.name||'';
+    document.getElementById('set-email').value = currentUser.email;
+    loadAll();
+  }
+});
+
+// ===== 페이지 전환 =====
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.getElementById('pg-'+name).classList.add('on');
+  document.querySelectorAll('.nav').forEach(n=>n.classList.remove('on'));
+  if(el) el.classList.add('on');
+  loadPage(name);
+}
+
+function loadPage(name) {
+  if(name==='dashboard') loadDashboard();
+  else if(name==='deposit') loadDeposits();
+  else if(name==='expense') loadExpenses();
+  else if(name==='payment') loadPayments();
+  else if(name==='ledger') loadLedger();
+}
+
+function loadAll() { loadDashboard(); }
+
+// ===== 잔액 계산 =====
+async function calcBalance() {
+  const [{data:deps},{data:exps}] = await Promise.all([
+    db.from('deposits').select('amount'),
+    db.from('expenses').select('amount').eq('status','paid')
+  ]);
+  const income = (deps||[]).reduce((s,r)=>s+r.amount,0);
+  const expense = (exps||[]).reduce((s,r)=>s+r.amount,0);
+  const bal = income - expense;
+  document.getElementById('sbAmt').textContent = won(bal);
+  document.getElementById('hBal').textContent = won(bal);
+  document.getElementById('sbSub').textContent = `입금${(deps||[]).length}건 / 지출${(exps||[]).length}건`;
+  return {income, expense, bal};
+}
+
+// ===== 대시보드 =====
+async function loadDashboard() {
+  const {income, expense, bal} = await calcBalance();
+  const {data:exps} = await db.from('expenses').select('id').eq('status','pending');
+  document.getElementById('d-income').textContent = won(income);
+  document.getElementById('d-expense').textContent = won(expense);
+  document.getElementById('d-balance').textContent = won(bal);
+  document.getElementById('d-pending').textContent = (exps||[]).length;
+
+  const {data:deps2} = await db.from('deposits').select('*').order('created_at',{ascending:false}).limit(5);
+  document.getElementById('d-deposit-list').innerHTML = renderDepTable(deps2||[]);
+
+  const {data:exps2} = await db.from('expenses').select('*').order('created_at',{ascending:false}).limit(5);
+  document.getElementById('d-expense-list').innerHTML = renderExpTable(exps2||[]);
+
+  const {data:allDeps} = await db.from('deposits').select('id');
+  const {data:allExps} = await db.from('expenses').select('id');
+  document.getElementById('d-income-cnt').textContent = (allDeps||[]).length+'건';
+  document.getElementById('d-expense-cnt').textContent = (allExps||[]).length+'건';
+}
+
+// ===== 입금 =====
+async function loadDeposits() {
+  const {data} = await db.from('deposits').select('*').order('deposit_date',{ascending:false});
+  document.getElementById('deposit-list').innerHTML = renderDepTable(data||[]);
+}
+
+function renderDepTable(rows) {
+  if(!rows.length) return '<div class="empty"><div class="ei">📭</div>입금 내역이 없습니다</div>';
+  return `<table><thead><tr><th>입금일</th><th>항목</th><th>입금자</th><th>금액</th><th>비고</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td>${fmtDate(r.deposit_date)}</td><td>${r.category}</td><td>${r.depositor}</td><td class="tx-in">${won(r.amount)}</td><td>${r.note||'-'}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+async function submitDeposit() {
+  const cat = document.getElementById('f-dep-cat').value;
+  const dep = document.getElementById('f-dep-depositor').value.trim();
+  const amt = parseInt(document.getElementById('f-dep-amount').value);
+  const dt  = document.getElementById('f-dep-date').value;
+  const note= document.getElementById('f-dep-note').value.trim();
+  if(!dep||!amt||!dt){toast('필수 항목을 입력하세요','err');return;}
+  const {error} = await db.from('deposits').insert({user_id:currentUser.id,category:cat,depositor:dep,amount:amt,deposit_date:dt,note});
+  if(error){toast('등록 실패','err');return;}
+  toast('입금 등록 완료!','ok');
+  closeModal('mo-deposit');
+  document.getElementById('f-dep-depositor').value='';
+  document.getElementById('f-dep-amount').value='';
+  document.getElementById('f-dep-note').value='';
+  loadDeposits(); calcBalance();
+}
+
+// ===== 지출 =====
+async function loadExpenses() {
+  const {data} = await db.from('expenses').select('*').order('created_at',{ascending:false});
+  document.getElementById('expense-list').innerHTML = renderExpTable(data||[], true);
+}
+
+function renderExpTable(rows, showAction=false) {
+  if(!rows.length) return '<div class="empty"><div class="ei">📭</div>지출 내역이 없습니다</div>';
+  const statusMap = {pending:'<span class="bge b-wn">승인대기</span>',approved:'<span class="bge b-in">승인완료</span>',paid:'<span class="bge b-ok">송금완료</span>',rejected:'<span class="bge b-ng">반려</span>'};
+  return `<table><thead><tr><th>날짜</th><th>항목</th><th>요청자</th><th>금액</th><th>사유</th><th>상태</th>${showAction?'<th>처리</th>':''}</tr></thead><tbody>
+  ${rows.map(r=>`<tr>
+    <td>${fmtDate(r.created_at)}</td><td>${r.category}</td><td>${r.requester}</td>
+    <td class="tx-out">${won(r.amount)}</td><td>${r.reason||'-'}</td>
+    <td>${statusMap[r.status]||r.status}</td>
+    ${showAction?`<td style="display:flex;gap:4px;flex-wrap:wrap">
+      ${r.status==='pending'?`<button class="btn bs bsm" onclick="updateExpense('${r.id}','approved')">승인</button><button class="btn bd-n bsm" onclick="updateExpense('${r.id}','rejected')">반려</button>`:''}
+      ${r.status==='approved'?`<button class="btn bp bsm" onclick="updateExpense('${r.id}','paid')">송금완료</button>`:''}
+    </td>`:''}
+  </tr>`).join('')}
+  </tbody></table>`;
+}
+
+async function submitExpense() {
+  const cat = document.getElementById('f-exp-cat').value;
+  const req = document.getElementById('f-exp-requester').value.trim();
+  const amt = parseInt(document.getElementById('f-exp-amount').value);
+  const rsn = document.getElementById('f-exp-reason').value.trim();
+  if(!req||!amt||!rsn){toast('필수 항목을 입력하세요','err');return;}
+  const {error} = await db.from('expenses').insert({user_id:currentUser.id,category:cat,requester:req,amount:amt,reason:rsn,status:'pending'});
+  if(error){toast('등록 실패','err');return;}
+  toast('지출 요청 완료!','ok');
+  closeModal('mo-expense');
+  document.getElementById('f-exp-requester').value='';
+  document.getElementById('f-exp-amount').value='';
+  document.getElementById('f-exp-reason').value='';
+  loadExpenses(); calcBalance();
+}
+
+async function updateExpense(id, status) {
+  const {error} = await db.from('expenses').update({status}).eq('id',id);
+  if(error){toast('처리 실패','err');return;}
+  const msg = {approved:'승인 완료!',rejected:'반려 처리!',paid:'송금 완료!'}[status];
+  toast(msg,'ok');
+  loadExpenses(); loadPayments(); calcBalance();
+}
+
+// ===== 송금 관리 =====
+async function loadPayments() {
+  const {data} = await db.from('expenses').select('*').in('status',['approved','paid']).order('created_at',{ascending:false});
+  const rows = data||[];
+  if(!rows.length){document.getElementById('payment-list').innerHTML='<div class="empty"><div class="ei">✅</div>처리할 송금이 없습니다</div>';return;}
+  const statusMap = {approved:'<span class="bge b-in">승인완료(송금대기)</span>',paid:'<span class="bge b-ok">송금완료</span>'};
+  document.getElementById('payment-list').innerHTML = `<table><thead><tr><th>날짜</th><th>항목</th><th>요청자</th><th>금액</th><th>상태</th><th>처리</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr>
+    <td>${fmtDate(r.created_at)}</td><td>${r.category}</td><td>${r.requester}</td>
+    <td class="tx-out">${won(r.amount)}</td>
+    <td>${statusMap[r.status]||r.status}</td>
+    <td>${r.status==='approved'?`<button class="btn bp bsm" onclick="updateExpense('${r.id}','paid')">💳 송금완료</button>`:'-'}</td>
+  </tr>`).join('')}
+  </tbody></table>`;
+}
+
+// ===== 장부 =====
+async function loadLedger() {
+  const [{data:deps},{data:exps}] = await Promise.all([
+    db.from('deposits').select('*').order('deposit_date',{ascending:false}),
+    db.from('expenses').select('*').eq('status','paid').order('created_at',{ascending:false})
+  ]);
+  const income = (deps||[]).reduce((s,r)=>s+r.amount,0);
+  const expense = (exps||[]).reduce((s,r)=>s+r.amount,0);
+  document.getElementById('l-income').textContent = won(income);
+  document.getElementById('l-expense').textContent = won(expense);
+  document.getElementById('l-balance').textContent = won(income-expense);
+
+  const all = [
+    ...(deps||[]).map(r=>({date:r.deposit_date||r.created_at,label:r.category+' ('+r.depositor+')',type:'income',amount:r.amount})),
+    ...(exps||[]).map(r=>({date:r.created_at,label:r.category+' ('+r.requester+')',type:'expense',amount:r.amount}))
+  ].sort((a,b)=>b.date.localeCompare(a.date));
+
+  if(!all.length){document.getElementById('ledger-list').innerHTML='<div class="empty"><div class="ei">📭</div>거래 내역이 없습니다</div>';return;}
+  document.getElementById('ledger-list').innerHTML = `<table><thead><tr><th>날짜</th><th>항목</th><th>구분</th><th>금액</th></tr></thead><tbody>
+  ${all.map(r=>`<tr>
+    <td>${fmtDate(r.date)}</td><td>${r.label}</td>
+    <td>${r.type==='income'?'<span class="bge b-ok">입금</span>':'<span class="bge b-ng">지출</span>'}</td>
+    <td class="${r.type==='income'?'tx-in':'tx-out'}">${r.type==='income'?'+':'-'}${won(r.amount)}</td>
+  </tr>`).join('')}
+  </tbody></table>`;
+}
+
+// ===== 설정 =====
+async function saveProfile() {
+  const name = document.getElementById('set-name').value.trim();
+  if(!name){toast('이름을 입력하세요','err');return;}
+  const {error} = await db.from('profiles').upsert({id:currentUser.id,name});
+  if(error){toast('저장 실패','err');return;}
+  document.getElementById('hUser').textContent = name + ' 님';
+  toast('저장 완료!','ok');
+}
+
+// 오늘 날짜 기본값
+document.getElementById('f-dep-date').value = new Date().toISOString().slice(0,10);
+</script>
+</body>
+</html>
